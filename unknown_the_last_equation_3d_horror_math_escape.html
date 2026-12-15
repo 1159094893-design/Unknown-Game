@@ -1,0 +1,2572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNKNOWN: THE LAST EQUATION — 3D Psychological Horror &amp; Math Escape</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-void: #030508;
+      --panel-bg: rgba(7, 11, 17, 0.94);
+      --border-dim: rgba(78, 137, 158, 0.35);
+      --teal-glow: #4ea8de;
+      --cyan-bright: #72efdd;
+      --crimson: #e63946;
+      --amber: #f4a261;
+      --text-main: #d8e2dc;
+      --text-muted: #7b8a99;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--text-main);
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .mono {
+      font-family: "Consolas", "Courier New", monospace;
+      letter-spacing: 0.06em;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: #020305;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Atmospheric Vignette, Scanlines & Static Interference */
+    #vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 45%, rgba(0, 0, 0, 0.88) 100%);
+      transition: opacity 0.2s ease;
+    }
+
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
+      background-size: 100% 3px;
+    }
+
+    #static-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 7;
+      pointer-events: none;
+      opacity: 0;
+      background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.09) 0px, rgba(0,0,0,0.2) 2px, transparent 4px),
+        radial-gradient(circle at center, rgba(230, 57, 70, 0.28) 0%, rgba(5, 0, 2, 0.96) 100%);
+      transition: opacity 0.12s ease-out;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .hud-box {
+      pointer-events: auto;
+      background: rgba(6, 10, 16, 0.88);
+      border: 1px solid var(--border-dim);
+      border-radius: 10px;
+      padding: 8px 13px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.8);
+    }
+
+    #timer-panel {
+      text-align: center;
+      border-color: rgba(230, 57, 70, 0.45);
+      min-width: 168px;
+    }
+
+    #timer-display {
+      font-size: 21px;
+      font-weight: 800;
+      color: #f1faee;
+      text-shadow: 0 0 10px rgba(230, 57, 70, 0.45);
+    }
+
+    #timer-display.urgent {
+      color: var(--crimson);
+      animation: pulseAlarm 0.75s infinite alternate;
+    }
+
+    @keyframes pulseAlarm {
+      from { opacity: 0.72; }
+      to { opacity: 1; text-shadow: 0 0 18px rgba(230, 57, 70, 0.95); }
+    }
+
+    .bar-track {
+      width: 135px;
+      height: 6px;
+      background: #121822;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    #stamina-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--cyan-bright);
+      transition: width 0.1s linear, background 0.2s ease;
+    }
+
+    #threat-fill {
+      height: 100%;
+      width: 10%;
+      background: var(--teal-glow);
+      transition: width 0.15s ease, background 0.2s ease;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      background: rgba(10, 15, 24, 0.92);
+      color: var(--text-main);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--cyan-bright);
+      color: var(--cyan-bright);
+    }
+
+    .hud-btn.active-vr {
+      border-color: var(--cyan-bright);
+      background: rgba(114, 239, 221, 0.18);
+      color: var(--cyan-bright);
+    }
+
+    input[type="range"] {
+      accent-color: var(--cyan-bright);
+      width: 72px;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      border: 1.5px solid rgba(216, 226, 220, 0.55);
+      border-radius: 50%;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    #crosshair.hovering {
+      transform: translate(-50%, -50%) scale(1.65);
+      border-color: var(--cyan-bright);
+      box-shadow: 0 0 10px rgba(114, 239, 221, 0.65);
+    }
+
+    #prompt-banner {
+      position: absolute;
+      top: 55%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(5, 9, 15, 0.94);
+      border: 1px solid var(--cyan-bright);
+      color: var(--cyan-bright);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.85);
+      white-space: nowrap;
+    }
+
+    #whisper-feed {
+      position: absolute;
+      bottom: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(4, 6, 10, 0.88);
+      border-left: 3px solid var(--amber);
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #f1faee;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .touch-pad {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(3, 40px);
+      grid-template-rows: repeat(2, 40px);
+      gap: 4px;
+    }
+
+    .touch-pad button {
+      background: rgba(9, 14, 22, 0.9);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      color: var(--text-main);
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .touch-pad button:active {
+      background: rgba(114, 239, 221, 0.28);
+      border-color: var(--cyan-bright);
+    }
+
+    /* Modals */
+    .overlay-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: rgba(2, 4, 8, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .modal-card {
+      background: var(--panel-bg);
+      border: 1px solid rgba(78, 137, 158, 0.45);
+      border-radius: 14px;
+      padding: 22px;
+      width: 100%;
+      max-width: 600px;
+      box-shadow: 0 0 45px rgba(0, 0, 0, 0.92);
+      margin: auto;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3a86ff, #48bfe3);
+      color: #030712;
+      font-weight: 800;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .eq-box {
+      background: #020408;
+      border: 1px solid rgba(114, 239, 221, 0.45);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--cyan-bright);
+      margin: 12px 0;
+    }
+
+    .term-input {
+      flex: 1;
+      background: #03060c;
+      border: 2px solid rgba(78, 137, 158, 0.5);
+      border-radius: 9px;
+      padding: 11px 14px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .term-input:focus {
+      border-color: var(--cyan-bright);
+    }
+
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .keypad-grid button {
+      background: rgba(14, 22, 35, 0.95);
+      border: 1px solid rgba(78, 137, 158, 0.35);
+      border-radius: 8px;
+      padding: 10px 4px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .keypad-grid button:hover {
+      border-color: var(--cyan-bright);
+      background: rgba(114, 239, 221, 0.18);
+    }
+
+    .clue-sheet {
+      background: #e7e1cf;
+      color: #181a1f;
+      border-radius: 8px;
+      padding: 20px;
+      font-family: "Courier New", Courier, monospace;
+      border-top: 14px solid #2b2d42;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85);
+    }
+
+    @keyframes shakeCard {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-8px); }
+      50% { transform: translateX(8px); }
+      75% { transform: translateX(-5px); }
+    }
+
+    .shake {
+      animation: shakeCard 0.35s ease;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="viewport">
+    <canvas id="gl-canvas"></canvas>
+    <canvas id="fb-canvas" class="hidden"></canvas>
+  </div>
+
+  <div id="vignette"></div>
+  <div class="scanlines"></div>
+  <div id="static-overlay"></div>
+
+  <!-- GAMEPLAY HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <!-- Objective, Stamina & Proximity -->
+      <div class="hud-box">
+        <div class="mono" style="font-size:10px; color:var(--cyan-bright);">SUBLEVEL-09 // QUARANTINE WING</div>
+        <div id="hud-objective" style="font-size:12.5px; font-weight:700; margin-top:2px;">
+          Chamber 01: Calibrate Oxygen &amp; Power Relay
+        </div>
+
+        <div style="display:flex; gap:14px; margin-top:6px;">
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:9.5px;" class="mono">
+              <span style="color:var(--text-muted);">STAMINA</span>
+              <span id="hud-flash-state" style="color:var(--cyan-bright);">🔦 ON</span>
+            </div>
+            <div class="bar-track"><div id="stamina-fill"></div></div>
+          </div>
+
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:9.5px;" class="mono">
+              <span style="color:var(--text-muted);">ENTITY INTERFERENCE</span>
+              <span id="hud-threat-txt" style="color:var(--teal-glow);">LOW</span>
+            </div>
+            <div class="bar-track"><div id="threat-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 10:00.00 Digital Containment Countdown -->
+      <div id="timer-panel" class="hud-box">
+        <div class="mono" style="font-size:10px; color:var(--crimson);">CONTAINMENT LOCKDOWN</div>
+        <div id="timer-display" class="mono">10:00.00</div>
+        <div id="hud-seals" class="mono" style="font-size:10px; color:var(--text-muted); margin-top:2px;">
+          BLAST SEALS OVERRIDDEN: 0 / 4
+        </div>
+      </div>
+
+      <!-- Spatial Audio & WebXR Controls -->
+      <div class="hud-box" style="display:flex; flex-wrap:wrap; align-items:center; gap:7px;">
+        <button id="btn-mute" class="hud-btn mono" title="Mute / Unmute (M)">🔊 AUDIO</button>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span class="mono" style="font-size:10px; color:var(--text-muted);">VOL</span>
+          <input id="vol-slider" type="range" min="0" max="100" value="80" />
+        </div>
+        <button id="btn-vr" class="hud-btn mono hidden">🥽 ENTER VR</button>
+        <button id="btn-help" class="hud-btn mono">? CONTROLS</button>
+      </div>
+    </div>
+
+    <div id="crosshair"></div>
+    <div id="prompt-banner" class="hidden mono">[E / R / CLICK] INSPECT TERMINAL</div>
+    <div id="whisper-feed" class="hidden">...</div>
+
+    <div class="hud-bottom">
+      <div class="touch-pad" aria-label="Touch Movement">
+        <button data-act="turnL" title="Turn Left (Q)">↺</button>
+        <button data-act="fwd" title="Move Forward (W)">▲</button>
+        <button data-act="turnR" title="Turn Right (E)">↻</button>
+        <button data-act="left" title="Strafe Left (A)">◀</button>
+        <button data-act="back" title="Move Back (S)">▼</button>
+        <button data-act="right" title="Strafe Right (D)">▶</button>
+      </div>
+
+      <div style="display:flex; gap:8px; pointer-events:auto;">
+        <button id="btn-flash" class="hud-btn mono">🔦 FLASHLIGHT [F]</button>
+        <button id="btn-open-nearest" class="btn-primary mono" style="padding:9px 14px; font-size:12px;">
+          ⚡ OPEN PUZZLE TERMINAL
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE / BRIEFING OVERLAY -->
+  <div id="modal-title" class="overlay-wrap">
+    <div class="modal-card" style="max-width:650px;">
+      <div class="mono" style="font-size:11px; color:var(--crimson); margin-bottom:4px;">
+        ⚠ SUBLEVEL-09 // QUARANTINE WING BREACH
+      </div>
+      <h1 class="mono" style="margin:0 0 8px 0; font-size:26px; font-weight:900; color:#fff; text-shadow:0 0 18px rgba(114,239,221,0.4);">
+        UNKNOWN: THE LAST EQUATION
+      </h1>
+      <p style="margin:0 0 12px 0; font-size:13.5px; color:#cbd5e1; line-height:1.55;">
+        You are trapped inside an abandoned underground research bunker. Total atmospheric lockdown triggers in <strong style="color:var(--crimson);">10:00.00</strong>—and an uncanny shadow entity (<strong style="color:var(--cyan-bright);">THE UNKNOWN</strong>) stalks the flickering fluorescent corridors.
+      </p>
+
+      <div style="background:rgba(3,6,12,0.88); border:1px solid var(--border-dim); border-radius:10px; padding:12px 14px; font-size:12.5px; line-height:1.6; margin-bottom:14px;">
+        <strong style="color:var(--cyan-bright); display:block; margin-bottom:4px;">CONTROLS &amp; SURVIVAL BRIEFING:</strong>
+        • <strong>Laptop / Desktop:</strong> <span class="mono" style="color:#fff;">WASD / Arrows</span> to walk, <span class="mono" style="color:#fff;">Shift</span> to sprint, <span class="mono" style="color:#fff;">Q/E</span> or <span class="mono" style="color:#fff;">Mouse Drag / Click</span> to look, <span class="mono" style="color:#fff;">F</span> for flashlight, <span class="mono" style="color:#fff;">R / Space / Click</span> to inspect notes &amp; terminals.<br/>
+        • <strong>WebXR Headset:</strong> Click <em>ENTER VR</em> in the HUD when supported for 3D headset audio, thumbstick movement, and controller laser pointing.<br/>
+        • <strong>Evade THE UNKNOWN:</strong> Listen to spatial 3D footsteps and breathing. Shine your flashlight directly on the entity during a chase to slow it down before it vanishes—if it catches you, static blackout drains <strong>30 seconds</strong>.<br/>
+        • <strong>4 Grade 9 Math Seals:</strong> Read each chamber's <em>Research Clue Clipboard</em> and solve <strong>Linear Equations</strong>, <strong>Arithmetic Sequences</strong>, <strong>Probability</strong>, and <strong>Linear Inequalities</strong> to reach the <em>Surface Extraction Elevator</em>.
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <span id="readiness-badge" class="mono" style="font-size:11px; color:var(--cyan-bright);">
+          ● Checking 3D WebGL &amp; WebXR Readiness...
+        </span>
+        <button id="btn-enter" class="btn-primary mono" style="font-size:14px; padding:13px 24px;">
+          ENTER FACILITY &rarr;
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESEARCH CLUE CLIPBOARD MODAL -->
+  <div id="modal-clue" class="overlay-wrap hidden">
+    <div class="modal-card" style="max-width:490px; background:transparent; border:none; box-shadow:none;">
+      <div class="clue-sheet">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #2b2d42; padding-bottom:6px; margin-bottom:10px;">
+          <strong id="clue-header" style="font-size:13px;">RESEARCH LOG // CHAMBER 01</strong>
+          <span style="font-size:11px; color:#9b2226; font-weight:800;">SUBLEVEL-09 ARCHIVE</span>
+        </div>
+        <div id="clue-text" style="font-size:13.5px; line-height:1.58; white-space:pre-line;"></div>
+        <div style="margin-top:16px; text-align:right;">
+          <button id="btn-close-clue" class="btn-primary mono" style="background:#1d2432; color:#e7e1cf; padding:8px 16px; font-size:12px;">
+            CLOSE NOTE [ESC]
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOOR SECURITY KEYPAD TERMINAL MODAL -->
+  <div id="modal-puzzle" class="overlay-wrap hidden">
+    <div id="puzzle-card" class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+        <div>
+          <div id="puz-sector" class="mono" style="font-size:11px; color:var(--cyan-bright);">
+            CHAMBER 01 // DOOR SECURITY KEYPAD
+          </div>
+          <h2 id="puz-title" style="margin:3px 0 0 0; font-size:19px; font-weight:800;">
+            Linear Relay Calibration
+          </h2>
+        </div>
+        <button id="btn-close-puz" class="hud-btn mono">✕ CLOSE [ESC]</button>
+      </div>
+
+      <p id="puz-desc" style="margin:10px 0 4px 0; font-size:13.5px; color:#cbd5e1; line-height:1.5;">
+        Problem description
+      </p>
+
+      <div id="puz-eq" class="eq-box mono">4(2x - 3) + 5 = 3x + 18</div>
+
+      <div style="font-size:12px; color:var(--text-muted); text-align:center;">
+        Accepts integers, decimals (e.g. <span class="mono">-2.5</span>), or simplified fractions (e.g. <span class="mono">3/4</span>).
+      </div>
+
+      <div style="margin-top:10px;">
+        <button id="btn-hint" type="button" style="background:none; border:none; color:var(--amber); font-size:12px; font-weight:700; cursor:pointer; padding:0;">
+          📋 View Research Clue &amp; Step-by-Step Hint
+        </button>
+        <div id="puz-hint-box" class="hidden" style="margin-top:7px; background:rgba(244,162,97,0.12); border:1px solid rgba(244,162,97,0.4); border-radius:8px; padding:10px; font-size:12.5px; color:#fde4cf; line-height:1.45; white-space:pre-line;">
+          Hint text
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <input id="puz-input" class="term-input mono" type="text" autocomplete="off" placeholder="Enter override code..." />
+        <button id="btn-submit-code" class="btn-primary mono">VERIFY</button>
+      </div>
+
+      <div id="puz-feedback" class="hidden" style="margin-top:10px; padding:9px 12px; border-radius:8px; font-size:13px; font-weight:700; text-align:center;"></div>
+
+      <div class="keypad-grid mono">
+        <button type="button" data-k="1">1</button>
+        <button type="button" data-k="2">2</button>
+        <button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button>
+        <button type="button" data-k="5">5</button>
+        <button type="button" data-k="-" style="color:var(--cyan-bright);">-</button>
+
+        <button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button>
+        <button type="button" data-k="8">8</button>
+        <button type="button" data-k="9">9</button>
+        <button type="button" data-k="0">0</button>
+        <button type="button" data-k="/" style="color:var(--cyan-bright);">/</button>
+
+        <button type="button" data-k="." style="grid-column:span 2; color:var(--cyan-bright);">.</button>
+        <button type="button" data-k="DEL" style="grid-column:span 2; color:var(--amber);">⌫ DEL</button>
+        <button type="button" data-k="CLR" style="grid-column:span 2; color:var(--crimson);">CLEAR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINAL ESCAPE / LOCKDOWN ENDING MODAL -->
+  <div id="modal-ending" class="overlay-wrap hidden">
+    <div class="modal-card" style="text-align:center; max-width:540px;">
+      <div id="end-tag" class="mono" style="font-size:12px; color:var(--cyan-bright); margin-bottom:6px;">
+        ★ SURFACE EXTRACTION COMPLETE ★
+      </div>
+      <h2 id="end-heading" class="mono" style="margin:0 0 8px 0; font-size:25px; font-weight:900; color:#fff;">
+        YOU ESCAPED SUBLEVEL-09
+      </h2>
+      <p id="end-summary" style="margin:0 0 16px 0; font-size:14px; color:#cbd5e1; line-height:1.55;">
+        The heavy blast shutters sealed behind the elevator platform just as THE UNKNOWN lunged against the reinforced glass. Daylight floods the surface shaft.
+      </p>
+
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:16px;">
+        <div style="background:rgba(4,7,13,0.92); border:1px solid var(--border-dim); border-radius:8px; padding:10px;">
+          <div class="mono" style="font-size:10px; color:var(--text-muted);">TIME REMAINING</div>
+          <div id="end-time" class="mono" style="font-size:17px; font-weight:800; color:var(--cyan-bright); margin-top:4px;">04:18</div>
+        </div>
+        <div style="background:rgba(4,7,13,0.92); border:1px solid var(--border-dim); border-radius:8px; padding:10px;">
+          <div class="mono" style="font-size:10px; color:var(--text-muted);">SEALS BYPASSED</div>
+          <div id="end-seals" class="mono" style="font-size:17px; font-weight:800; color:#72efdd; margin-top:4px;">4 / 4</div>
+        </div>
+        <div style="background:rgba(4,7,13,0.92); border:1px solid var(--border-dim); border-radius:8px; padding:10px;">
+          <div class="mono" style="font-size:10px; color:var(--text-muted);">BLACKOUT SCARES</div>
+          <div id="end-scares" class="mono" style="font-size:17px; font-weight:800; color:var(--amber); margin-top:4px;">0</div>
+        </div>
+      </div>
+
+      <button id="btn-replay" class="btn-primary mono" style="width:100%; font-size:14px; padding:14px;">
+        ↻ PLAY AGAIN (NEW RANDOMIZED EQUATIONS)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. SPATIAL 3D WEB AUDIO HORROR SYSTEM (HRTF PannerNode + Adaptive Music)
+      // =========================================================================
+      class SpatialHorrorAudio {
+        constructor() {
+          this.ctx = null;
+          this.master = null;
+          this.musicBus = null;
+          this.sfxBus = null;
+          this.entityPanner = null;
+          this.envPanner = null;
+          this.muted = false;
+          this.volume = 0.8;
+          this.musicMode = "EXPLORATION"; // EXPLORATION, PUZZLE, CHASE, ENDING
+          this.droneA = null;
+          this.droneB = null;
+          this.droneFilter = null;
+          this.seqStep = 0;
+          this.seqTimer = null;
+        }
+
+        unlock() {
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (!AC) return;
+              this.ctx = new AC();
+
+              this.master = this.ctx.createGain();
+              this.master.gain.value = this.muted ? 0 : this.volume;
+              this.master.connect(this.ctx.destination);
+
+              this.musicBus = this.ctx.createGain();
+              this.musicBus.gain.value = 0.28;
+              this.musicBus.connect(this.master);
+
+              this.sfxBus = this.ctx.createGain();
+              this.sfxBus.gain.value = 0.88;
+              this.sfxBus.connect(this.master);
+
+              this.entityPanner = this.makePanner(1.5, 48);
+              this.entityPanner.connect(this.sfxBus);
+
+              this.envPanner = this.makePanner(1.2, 32);
+              this.envPanner.connect(this.sfxBus);
+
+              this.startMusicBed();
+            }
+            if (this.ctx.state === "suspended") {
+              this.ctx.resume();
+            }
+          } catch (err) {
+            console.warn("Web Audio unavailable:", err);
+          }
+        }
+
+        makePanner(refDist, maxDist) {
+          if (this.ctx && this.ctx.createPanner) {
+            const p = this.ctx.createPanner();
+            p.panningModel = "HRTF";
+            p.distanceModel = "inverse";
+            p.refDistance = refDist;
+            p.maxDistance = maxDist;
+            p.rolloffFactor = 1.4;
+            return p;
+          }
+          return this.ctx.createGain();
+        }
+
+        updateListener(x, y, z, yaw, pitch) {
+          if (!this.ctx || !this.ctx.listener) return;
+          const l = this.ctx.listener;
+          const fx = -Math.sin(yaw) * Math.cos(pitch);
+          const fy = Math.sin(pitch);
+          const fz = -Math.cos(yaw) * Math.cos(pitch);
+          if (l.positionX) {
+            l.positionX.value = x;
+            l.positionY.value = y;
+            l.positionZ.value = z;
+            l.forwardX.value = fx;
+            l.forwardY.value = fy;
+            l.forwardZ.value = fz;
+            l.upX.value = 0;
+            l.upY.value = 1;
+            l.upZ.value = 0;
+          } else if (l.setPosition) {
+            l.setPosition(x, y, z);
+            l.setOrientation(fx, fy, fz, 0, 1, 0);
+          }
+        }
+
+        updateEntityPos(x, y, z) {
+          if (!this.entityPanner) return;
+          if (this.entityPanner.positionX) {
+            this.entityPanner.positionX.value = x;
+            this.entityPanner.positionY.value = y;
+            this.entityPanner.positionZ.value = z;
+          } else if (this.entityPanner.setPosition) {
+            this.entityPanner.setPosition(x, y, z);
+          }
+        }
+
+        setMasterVolume(v01) {
+          this.volume = Math.max(0, Math.min(1, v01));
+          if (this.master && this.ctx) {
+            this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
+          }
+        }
+
+        toggleMute() {
+          this.muted = !this.muted;
+          if (this.master && this.ctx) {
+            this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
+          }
+          return this.muted;
+        }
+
+        setMusicMode(mode) {
+          if (this.musicMode === mode) return;
+          this.musicMode = mode;
+          if (!this.ctx || !this.droneA) return;
+          const now = this.ctx.currentTime;
+          if (mode === "EXPLORATION") {
+            this.droneA.frequency.setTargetAtTime(43.65, now, 0.6); // F1 dark sub
+            this.droneB.frequency.setTargetAtTime(46.25, now, 0.6); // F#1 eerie tension
+            this.droneFilter.frequency.setTargetAtTime(150, now, 0.6);
+          } else if (mode === "PUZZLE") {
+            this.droneA.frequency.setTargetAtTime(55.0, now, 0.35); // A1 analytical pulse
+            this.droneB.frequency.setTargetAtTime(65.41, now, 0.35);// C2
+            this.droneFilter.frequency.setTargetAtTime(240, now, 0.35);
+          } else if (mode === "CHASE") {
+            this.droneA.frequency.setTargetAtTime(61.74, now, 0.15);// B1 urgent
+            this.droneB.frequency.setTargetAtTime(87.31, now, 0.15);// F2 tritone
+            this.droneFilter.frequency.setTargetAtTime(540, now, 0.15);
+          } else if (mode === "ENDING") {
+            this.droneA.frequency.setTargetAtTime(130.81, now, 0.7);// C3 warm resolve
+            this.droneB.frequency.setTargetAtTime(196.0, now, 0.7); // G3 open fifth
+            this.droneFilter.frequency.setTargetAtTime(780, now, 0.7);
+          }
+        }
+
+        startMusicBed() {
+          if (!this.ctx || this.droneA) return;
+          const t = this.ctx.currentTime;
+          this.droneA = this.ctx.createOscillator();
+          this.droneB = this.ctx.createOscillator();
+          this.droneFilter = this.ctx.createBiquadFilter();
+          const bedGain = this.ctx.createGain();
+
+          this.droneA.type = "sawtooth";
+          this.droneB.type = "triangle";
+          this.droneA.frequency.setValueAtTime(43.65, t);
+          this.droneB.frequency.setValueAtTime(46.25, t);
+
+          this.droneFilter.type = "lowpass";
+          this.droneFilter.frequency.setValueAtTime(150, t);
+          bedGain.gain.setValueAtTime(0.32, t);
+
+          this.droneA.connect(this.droneFilter);
+          this.droneB.connect(this.droneFilter);
+          this.droneFilter.connect(bedGain);
+          bedGain.connect(this.musicBus);
+
+          this.droneA.start();
+          this.droneB.start();
+
+          this.seqTimer = setInterval(() => {
+            if (!this.ctx || this.muted) return;
+            this.seqStep++;
+            if (this.musicMode === "CHASE") {
+              const f = this.seqStep % 2 === 0 ? 73.42 : 103.83;
+              this.playTone(f, "sawtooth", 0.14, 0.26, this.musicBus);
+              if (this.seqStep % 4 === 0) this.playTone(311.13, "square", 0.16, 0.11, this.musicBus);
+            } else if (this.musicMode === "PUZZLE" && this.seqStep % 2 === 0) {
+              const seq = [220, 261.63, 246.94, 196.0];
+              this.playTone(seq[(this.seqStep / 2) % seq.length], "sine", 0.22, 0.11, this.musicBus);
+            } else if (this.musicMode === "EXPLORATION" && this.seqStep % 9 === 0) {
+              const pad = [277.18, 293.66, 207.65, 185.0];
+              this.playTone(pad[(this.seqStep / 9) % pad.length], "sine", 0.95, 0.08, this.musicBus);
+            } else if (this.musicMode === "ENDING" && this.seqStep % 2 === 0) {
+              const chord = [261.63, 329.63, 392.0, 523.25];
+              this.playTone(chord[(this.seqStep / 2) % chord.length], "triangle", 0.45, 0.16, this.musicBus);
+            }
+          }, 215);
+        }
+
+        playTone(freq, type, dur, vol, dest) {
+          if (!this.ctx || this.muted) return;
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.exponentialRampToValueAtTime(vol, t + 0.018);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(g);
+          g.connect(dest || this.sfxBus);
+          osc.start(t);
+          osc.stop(t + dur + 0.02);
+        }
+
+        // Spatial 3D Footsteps (slow stalk vs rapid pounding chase steps)
+        playEntityFootstep(running) {
+          if (!this.ctx || this.muted) return;
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(running ? 105 : 74, t);
+          osc.frequency.exponentialRampToValueAtTime(26, t + (running ? 0.15 : 0.24));
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.exponentialRampToValueAtTime(running ? 0.72 : 0.45, t + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + (running ? 0.17 : 0.26));
+          osc.connect(g);
+          g.connect(this.entityPanner);
+          osc.start(t);
+          osc.stop(t + 0.28);
+        }
+
+        // Spatial 3D Distant Raspy Breathing
+        playEntityBreathing() {
+          if (!this.ctx || this.muted) return;
+          const t = this.ctx.currentTime;
+          const len = Math.floor(this.ctx.sampleRate * 0.9);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.setValueAtTime(320, t);
+          bp.frequency.linearRampToValueAtTime(195, t + 0.85);
+          bp.Q.value = 3.5;
+
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.32, t + 0.28);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.88);
+
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(this.entityPanner);
+          src.start(t);
+        }
+
+        // Spatial Fluorescent Buzz / Metallic Groan
+        playSpatialEnvSound(x, y, z, isMetallicGroan) {
+          if (!this.ctx || this.muted) return;
+          if (this.envPanner.positionX) {
+            this.envPanner.positionX.value = x;
+            this.envPanner.positionY.value = y;
+            this.envPanner.positionZ.value = z;
+          }
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          if (isMetallicGroan) {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(68, t);
+            osc.frequency.linearRampToValueAtTime(42, t + 0.9);
+            g.gain.setValueAtTime(0.001, t);
+            g.gain.linearRampToValueAtTime(0.16, t + 0.2);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+            osc.connect(g);
+            g.connect(this.envPanner);
+            osc.start(t);
+            osc.stop(t + 0.98);
+          } else {
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(120, t);
+            osc.frequency.setValueAtTime(240, t + 0.04);
+            osc.frequency.setValueAtTime(120, t + 0.09);
+            g.gain.setValueAtTime(0.15, t);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+            osc.connect(g);
+            g.connect(this.envPanner);
+            osc.start(t);
+            osc.stop(t + 0.15);
+          }
+        }
+
+        // Sudden Non-Graphic Jumpscare Stinger (Metallic Impact + Sub-Drop + Static Burst)
+        playJumpscareStinger() {
+          if (!this.ctx || this.muted) return;
+          const t = this.ctx.currentTime;
+          [98, 103.83, 466.16, 493.88].forEach((f) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(f, t);
+            osc.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.6);
+            g.gain.setValueAtTime(0.28, t);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+            osc.connect(g);
+            g.connect(this.sfxBus);
+            osc.start(t);
+            osc.stop(t + 0.65);
+          });
+
+          // White noise static burst
+          const len = Math.floor(this.ctx.sampleRate * 0.35);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          const ns = this.ctx.createBufferSource();
+          ns.buffer = buf;
+          const ng = this.ctx.createGain();
+          ng.gain.setValueAtTime(0.24, t);
+          ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+          ns.connect(ng);
+          ng.connect(this.sfxBus);
+          ns.start(t);
+        }
+
+        playClockTick(urgent) {
+          this.playTone(urgent ? 1320 : 940, "triangle", 0.045, urgent ? 0.15 : 0.06, this.sfxBus);
+        }
+
+        playButtonClick() {
+          this.playTone(860, "sine", 0.055, 0.09, this.sfxBus);
+        }
+
+        playFlashlightSwitch() {
+          this.playTone(1450, "square", 0.03, 0.07, this.sfxBus);
+        }
+
+        playErrorBuzz() {
+          if (!this.ctx || this.muted) return;
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(140, t);
+          osc.frequency.linearRampToValueAtTime(92, t + 0.36);
+          g.gain.setValueAtTime(0.22, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+          osc.connect(g);
+          g.connect(this.sfxBus);
+          osc.start(t);
+          osc.stop(t + 0.4);
+        }
+
+        playDoorUnlockSequence() {
+          if (!this.ctx || this.muted) return;
+          const t = this.ctx.currentTime;
+          // Verification harmonic chime
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(f, t + idx * 0.075);
+            g.gain.setValueAtTime(0.15, t + idx * 0.075);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + idx * 0.075 + 0.24);
+            osc.connect(g);
+            g.connect(this.sfxBus);
+            osc.start(t + idx * 0.075);
+            osc.stop(t + idx * 0.075 + 0.26);
+          });
+
+          // Heavy pneumatic hydraulic door creak + hiss
+          const creak = this.ctx.createOscillator();
+          const cg = this.ctx.createGain();
+          creak.type = "sawtooth";
+          creak.frequency.setValueAtTime(82, t + 0.25);
+          creak.frequency.linearRampToValueAtTime(42, t + 1.45);
+          cg.gain.setValueAtTime(0.18, t + 0.25);
+          cg.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+          creak.connect(cg);
+          cg.connect(this.sfxBus);
+          creak.start(t + 0.25);
+          creak.stop(t + 1.52);
+        }
+      }
+
+      const audio = new SpatialHorrorAudio();
+
+      // =========================================================================
+      // 2. GRADE 9 MATHEMATICS PUZZLE & CLUE GENERATOR (4 Chambers)
+      // =========================================================================
+      const CHAMBER_META = [
+        {
+          id: 1,
+          name: "Intake & Linear Calibration Lab",
+          objective: "Chamber 01: Calibrate Oxygen & Power Relay (Linear Equations)"
+        },
+        {
+          id: 2,
+          name: "Harmonic Resonance Corridor & Archive",
+          objective: "Chamber 02: Decode Harmonic Frequency Sequence (Arithmetic Sequences)"
+        },
+        {
+          id: 3,
+          name: "Quantum Containment & Observation Bay",
+          objective: "Chamber 03: Override Containment Breach Seal (Probability)"
+        },
+        {
+          id: 4,
+          name: "Reactor Pressure Lock & Threshold Vault",
+          objective: "Chamber 04: Set Maximum Safe Reactor Pressure (Linear Inequalities)"
+        }
+      ];
+
+      const PUZZLE_GENERATORS = {
+        1: [
+          () => {
+            const x = [5, 7, 8, -3, 9][Math.floor(Math.random() * 5)];
+            const c = 2 * x - 7;
+            const rhs = c >= 0 ? `4x + ${c}` : `4x - ${Math.abs(c)}`;
+            return {
+              title: "Oxygen & Power Relay Calibration",
+              desc: "Solve the linear relay equation below for x to restore power to Bulkhead Door 01:",
+              eq: `3(2x - 4) + 5 = ${rhs}`,
+              clueTitle: "CLIPBOARD LOG // CHAMBER 01 RELAY TECH",
+              clueText: `Quarantine power tripped when the shadow entity breached Sublevel-09.\nTo restore the oxygen relay, solve for frequency offset x:\n\n3(2x - 4) + 5 = ${rhs}\n\nTIP: Distribute 3 first (6x - 12 + 5 = 6x - 7), then collect x terms on one side.`,
+              hint: `Expand left: 6x - 7 = ${rhs}.\nSubtract 4x from both sides: 2x - 7 = ${c}.\nAdd 7 and divide by 2: x = ${x}.`,
+              accepted: [String(x)],
+              numeric: x
+            };
+          },
+          () => {
+            const x = [4, 6, 10, 12][Math.floor(Math.random() * 4)];
+            const k = (3 * x + 2) / 2 - 2 * x; // (3x + 2)/2 = 2x + k
+            const rhs = k >= 0 ? `2x + ${k}` : `2x - ${Math.abs(k)}`;
+            return {
+              title: "Fractional Voltage Equalizer",
+              desc: "Determine the exact value of x that balances the door voltage circuit:",
+              eq: `(3x + 2) / 2 = ${rhs}`,
+              clueTitle: "CLIPBOARD LOG // VOLTAGE EQUALIZER",
+              clueText: `Backup circuit formula written on maintenance tag:\n(3x + 2) / 2 = ${rhs}\n\nMultiply both sides by 2 first to eliminate the fraction.`,
+              hint: `Multiply by 2: 3x + 2 = 4x + ${2 * k}.\nIsolate x: x = ${x}.`,
+              accepted: [String(x)],
+              numeric: x
+            };
+          }
+        ],
+        2: [
+          () => {
+            const a1 = [5, 8, 11, 14][Math.floor(Math.random() * 4)];
+            const d = [3, 4, 6, 7][Math.floor(Math.random() * 4)];
+            const n = 16;
+            const ans = a1 + (n - 1) * d;
+            return {
+              title: "Harmonic Resonance Sequence",
+              desc: "Find the 16th term (a₁₆) of the arithmetic acoustic sequence to unlock Door 02:",
+              eq: `${a1},  ${a1 + d},  ${a1 + 2 * d},  ${a1 + 3 * d}, ...  →  a₁₆ = ?`,
+              clueTitle: "ARCHIVE CLIPBOARD // ACOUSTIC RESONANCE",
+              clueText: `Ultrasonic door locks respond to an arithmetic sequence of pulse frequencies.\nFirst term a₁ = ${a1}, common difference d = ${d}.\n\nFORMULA: aₙ = a₁ + (n - 1)d\nCalculate term n = 16.`,
+              hint: `Identify a₁ = ${a1} and d = ${d}.\na₁₆ = ${a1} + (16 - 1) × ${d} = ${a1} + ${15 * d} = ${ans}.`,
+              accepted: [String(ans)],
+              numeric: ans
+            };
+          },
+          () => {
+            const a1 = [4, 7, 9][Math.floor(Math.random() * 3)];
+            const d = [5, 6, 8][Math.floor(Math.random() * 3)];
+            const a5 = a1 + 4 * d;
+            const a11 = a1 + 10 * d;
+            return {
+              title: "Corrupted Archive Progression",
+              desc: "In an arithmetic sequence, a₅ and a₁₁ are known. Recover the 1st term (a₁):",
+              eq: `a₅ = ${a5},   a₁₁ = ${a11}   →   a₁ = ?`,
+              clueTitle: "ARCHIVE CLIPBOARD // CORRUPTED LOG",
+              clueText: `Magnetic interference erased early pulse logs.\nOnly a₅ = ${a5} and a₁₁ = ${a11} survived.\n\nFind d using (a₁₁ - a₅) / 6, then subtract 4d from a₅ to recover a₁.`,
+              hint: `6d = ${a11} - ${a5} = ${a11 - a5} → d = ${d}.\na₁ = ${a5} - 4(${d}) = ${a1}.`,
+              accepted: [String(a1)],
+              numeric: a1
+            };
+          }
+        ],
+        3: [
+          () => {
+            const bank = [
+              {
+                title: "Quantum Containment Breach Probability",
+                desc: "The containment pod holds 5 Cyan, 3 Amber, and 2 Crimson cores (10 total). Two cores are drawn WITHOUT replacement. What is the probability both are Cyan?",
+                eq: `P(Cyan, then Cyan) = ?`,
+                clueTitle: "OBSERVATION LOG // CONTAINMENT BAY",
+                clueText: `Containment pod contains 10 quantum cores:\n• 5 Cyan Stabilizers\n• 3 Amber Regulators\n• 2 Crimson Isotopes\n\nTwo cores are drawn at random WITHOUT replacement.\nEnter P(both Cyan) as a simplified fraction (e.g. 2/9).`,
+                hint: `1st draw = 5/10. Without replacement, 4 Cyan remain out of 9 total:\n(5/10) × (4/9) = 20/90 = 2/9 (or 0.222).`,
+                accepted: ["2/9", "20/90"],
+                numeric: 2 / 9
+              },
+              {
+                title: "Dual Sensor Node Probability",
+                desc: "A diagnostic array has 3 Active nodes and 5 Dormant nodes (8 total). If 2 nodes are tested WITHOUT replacement, find the probability both are Active:",
+                eq: `P(Active, then Active) = ?`,
+                clueTitle: "OBSERVATION LOG // SENSOR ARRAY",
+                clueText: `Diagnostic array holds 8 sensor nodes: 3 Active, 5 Dormant.\nTwo nodes are sampled sequentially WITHOUT replacement.\nCompute P(both Active) as a simplified fraction.`,
+                hint: `1st node Active = 3/8. 2nd node Active = 2/7.\nMultiply: (3/8) × (2/7) = 6/56 = 3/28 (or 0.107).`,
+                accepted: ["3/28", "6/56"],
+                numeric: 3 / 28
+              }
+            ];
+            return bank[Math.floor(Math.random() * bank.length)];
+          }
+        ],
+        4: [
+          () => {
+            const bank = [
+              {
+                title: "Reactor Pressure Threshold Inequality",
+                desc: "Solve the linear inequality below. Enter the LARGEST integer value of x that keeps reactor pressure safe:",
+                eq: `4x - 9 < 2x + 7   →   Largest integer x = ?`,
+                clueTitle: "REACTOR VAULT CLIPBOARD // SAFETY LIMIT",
+                clueText: `CRITICAL: Pressure must stay strictly below the critical rupture threshold!\nSolve 4x - 9 < 2x + 7 and enter the LARGEST integer x that satisfies it.`,
+                hint: `Subtract 2x and add 9 to both sides:\n2x < 16 → x < 8.\nSince x must be strictly less than 8, the largest integer is 7.`,
+                accepted: ["7"],
+                numeric: 7
+              },
+              {
+                title: "Negative Thermal Valve Inequality",
+                desc: "Solve the inequality for x (remember to flip the inequality sign when dividing by a negative!). Enter the SMALLEST integer x:",
+                eq: `-3(x - 4) + 2 ≤ 20   →   Smallest integer x = ?`,
+                clueTitle: "REACTOR VAULT CLIPBOARD // THERMAL VALVE",
+                clueText: `WARNING: Dividing both sides of an inequality by a negative number reverses ≤ to ≥!\nSolve -3(x - 4) + 2 ≤ 20 and enter the SMALLEST valid integer x.`,
+                hint: `Expand: -3x + 12 + 2 ≤ 20 → -3x + 14 ≤ 20 → -3x ≤ 6.\nDivide by -3 and flip sign: x ≥ -2.\nSmallest integer ≥ -2 is -2.`,
+                accepted: ["-2"],
+                numeric: -2
+              }
+            ];
+            return bank[Math.floor(Math.random() * bank.length)];
+          }
+        ]
+      };
+
+      // =========================================================================
+      // 3. GAME STATE, ENTITY AI & PLAYER CONTROLLER
+      // =========================================================================
+      const state = {
+        started: false,
+        modalOpen: false,
+        ended: false,
+        escaping: false,
+        escapeTimer: 0,
+        timeLeft: 600.0, // 10:00.00
+        lastWholeSec: 600,
+        currentChamber: 1,
+        solved: { 1: false, 2: false, 3: false, 4: false },
+        puzzles: {},
+        activeChamberModal: 1,
+        stamina: 100,
+        flashlightOn: true,
+        flashFlicker: 1.0,
+        scareCount: 0,
+        wrongCount: 0,
+        scareCooldown: 0,
+        webglActive: false
+      };
+
+      const player = {
+        x: 0,
+        y: 1.7,
+        z: -2.5,
+        yaw: 0,
+        pitch: 0,
+        walkSpeed: 5.0,
+        sprintSpeed: 8.1,
+        turnSpeed: 2.05,
+        radius: 0.48
+      };
+
+      // THE UNKNOWN — Shadow Entity State
+      const entity = {
+        x: -3.2,
+        y: 0,
+        z: -24.0,
+        mode: "STALKING", // STALKING, APPROACHING, CHASING
+        modeTimer: 9.0,
+        stepDist: 0,
+        breathTimer: 0,
+        visible: true,
+        stunTimer: 0
+      };
+
+      function generateRunPuzzles() {
+        for (let i = 1; i <= 4; i++) {
+          const pool = PUZZLE_GENERATORS[i];
+          const gen = pool[Math.floor(Math.random() * pool.length)];
+          state.puzzles[i] = gen();
+        }
+      }
+
+      // Facility Layout:
+      // Main corridor width X: [-6.0, 6.0], Z: [0, -64]
+      // Chamber 1: z = 0 to -16 (Door 1 at z = -16)
+      // Chamber 2: z = -16 to -32 (Door 2 at z = -32)
+      // Chamber 3: z = -32 to -48 (Door 3 at z = -48)
+      // Chamber 4: z = -48 to -64 (Door 4 at z = -64)
+      // Chamber 5 (Surface Extraction Elevator Shaft): z = -64 to -74
+      function checkCollision(nx, nz) {
+        const r = player.radius;
+        if (nz > -0.9) return true;
+        if (nz >= -64.2) {
+          if (nx < -6.0 + r || nx > 6.0 - r) return true;
+        } else {
+          // Elevator Shaft
+          if (nx < -2.6 + r || nx > 2.6 - r) return true;
+          if (nz < -73.2 + r) return true;
+        }
+
+        for (let c = 1; c <= 4; c++) {
+          const zDoor = -c * 16;
+          if (Math.abs(nz - zDoor) < 0.52 + r) {
+            if (Math.abs(nx) > 1.55 - r) return true;
+            if (!state.solved[c]) return true;
+          }
+
+          // Door Security Keypad Terminal on right side
+          const tz = -(c - 1) * 16 - 10.8;
+          if (nx + r > 1.8 && nx - r < 3.4 && nz + r > tz - 0.65 && nz - r < tz + 0.65) return true;
+
+          // Research Clue Desk / Containment Prop on left side
+          const pz = -(c - 1) * 16 - 8.2;
+          if (nx + r > -4.8 && nx - r < -2.4 && nz + r > pz - 1.15 && nz - r < pz + 1.15) return true;
+        }
+        return false;
+      }
+
+      // =========================================================================
+      // 4. THREE.JS + WEBXR + PROCEDURAL TEXTURES + 2D RAYCAST FALLBACK
+      // =========================================================================
+      const glCanvas = document.getElementById("gl-canvas");
+      const fbCanvas = document.getElementById("fb-canvas");
+      const fbCtx = fbCanvas.getContext("2d");
+      let sceneObj = null;
+
+      function createFacilityTexture(isFloor) {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 256;
+        const g = c.getContext("2d");
+
+        g.fillStyle = isFloor ? "#10141c" : "#141a24";
+        g.fillRect(0, 0, 256, 256);
+
+        // Grime & concrete speckles
+        for (let i = 0; i < 2000; i++) {
+          g.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0.22)";
+          g.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+        }
+
+        // Panel seams
+        g.strokeStyle = "#080b10";
+        g.lineWidth = 3;
+        g.strokeRect(2, 2, 252, 252);
+
+        if (!isFloor) {
+          // Hazard & sector marking stripe
+          g.fillStyle = "rgba(78, 137, 158, 0.25)";
+          g.fillRect(0, 148, 256, 6);
+          g.fillStyle = "rgba(230, 57, 70, 0.28)";
+          g.fillRect(0, 204, 256, 8);
+        } else {
+          // Subtle tile cross-lines
+          g.strokeStyle = "#171e2b";
+          g.lineWidth = 1.5;
+          g.beginPath();
+          g.moveTo(128, 0); g.lineTo(128, 256);
+          g.moveTo(0, 128); g.lineTo(256, 128);
+          g.stroke();
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(isFloor ? 6 : 4, isFloor ? 32 : 1);
+        return tex;
+      }
+
+      function createKeypadScreenCanvas(chamber, unlocked) {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 320;
+        const g = c.getContext("2d");
+        const p = state.puzzles[chamber];
+
+        g.fillStyle = unlocked ? "#041e17" : "#060b13";
+        g.fillRect(0, 0, 512, 320);
+
+        g.fillStyle = "rgba(255,255,255,0.03)";
+        for (let y = 0; y < 320; y += 4) g.fillRect(0, y, 512, 1);
+
+        g.strokeStyle = unlocked ? "#72efdd" : "#4ea8de";
+        g.lineWidth = 6;
+        g.strokeRect(8, 8, 496, 304);
+
+        g.font = "bold 17px monospace";
+        g.fillStyle = unlocked ? "#72efdd" : "#e63946";
+        g.textAlign = "left";
+        g.fillText(unlocked ? "SEAL STATUS: UNLOCKED" : "SEAL STATUS: LOCKED", 24, 38);
+
+        g.textAlign = "center";
+        if (unlocked) {
+          g.font = "bold 34px monospace";
+          g.fillStyle = "#72efdd";
+          g.fillText("BLAST DOOR OPEN", 256, 165);
+        } else {
+          g.font = "bold 18px sans-serif";
+          g.fillStyle = "#d8e2dc";
+          g.fillText(p.title, 256, 102);
+
+          g.font = "bold 21px monospace";
+          g.fillStyle = "#72efdd";
+          g.fillText(p.eq, 256, 168);
+
+          g.font = "bold 15px monospace";
+          g.fillStyle = "#f4a261";
+          g.fillText("[ E / R / CLICK TO ENTER CODE ]", 256, 265);
+        }
+        return c;
+      }
+
+      function setupWebGL() {
+        try {
+          if (typeof THREE === "undefined") return false;
+          const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true });
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+          // WebXR setup
+          let xrController0 = null;
+          let xrController1 = null;
+          if (navigator.xr && renderer.xr) {
+            renderer.xr.enabled = true;
+            navigator.xr.isSessionSupported("immersive-vr").then((ok) => {
+              if (ok) {
+                const vrBtn = document.getElementById("btn-vr");
+                vrBtn.classList.remove("hidden");
+                vrBtn.addEventListener("click", async () => {
+                  audio.unlock();
+                  try {
+                    const session = await navigator.xr.requestSession("immersive-vr", {
+                      optionalFeatures: ["local-floor", "bounded-floor"]
+                    });
+                    renderer.xr.setSession(session);
+                    vrBtn.classList.add("active-vr");
+                    vrBtn.textContent = "🥽 VR SESSION ACTIVE";
+                  } catch (e) {
+                    showWhisper("Unable to start WebXR session on this device.");
+                  }
+                });
+              }
+            }).catch(() => {});
+
+            // VR Controller laser pointer rays & select trigger
+            const rayGeo = new THREE.BufferGeometry().setFromPoints([
+              new THREE.Vector3(0, 0, 0),
+              new THREE.Vector3(0, 0, -5)
+            ]);
+            const rayMat = new THREE.LineBasicMaterial({ color: 0x72efdd });
+
+            xrController0 = renderer.xr.getController(0);
+            xrController0.add(new THREE.Line(rayGeo, rayMat));
+            xrController0.addEventListener("selectstart", () => handleVRSelect(xrController0));
+
+            xrController1 = renderer.xr.getController(1);
+            xrController1.add(new THREE.Line(rayGeo, rayMat));
+            xrController1.addEventListener("selectstart", () => handleVRSelect(xrController1));
+          }
+
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x020407);
+          scene.fog = new THREE.FogExp2(0x03070c, 0.042);
+
+          const rig = new THREE.Group();
+          scene.add(rig);
+
+          const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 110);
+          camera.rotation.order = "YXZ";
+          rig.add(camera);
+          if (xrController0) rig.add(xrController0);
+          if (xrController1) rig.add(xrController1);
+
+          // Dim eerie facility ambient light
+          scene.add(new THREE.AmbientLight(0x162432, 0.55));
+
+          // Volumetric-feeling Flashlight SpotLight attached to camera
+          const flashlight = new THREE.SpotLight(0xdff8ff, 2.5, 30, Math.PI / 5.0, 0.45, 1.15);
+          flashlight.position.set(0.18, -0.14, 0);
+          flashlight.target.position.set(0, -0.12, -10);
+          camera.add(flashlight);
+          camera.add(flashlight.target);
+
+          const floorMat = new THREE.MeshStandardMaterial({ map: createFacilityTexture(true), roughness: 0.72, metalness: 0.25 });
+          const wallMat = new THREE.MeshStandardMaterial({ map: createFacilityTexture(false), roughness: 0.85, metalness: 0.15 });
+          const metalMat = new THREE.MeshStandardMaterial({ color: 0x1a2028, roughness: 0.45, metalness: 0.78 });
+          const glassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x72efdd,
+            transparent: true,
+            opacity: 0.18,
+            roughness: 0.1
+          });
+
+          // Main Corridor Floor, Ceiling, Side & Back Walls
+          const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 64), floorMat);
+          floor.rotation.x = -Math.PI / 2;
+          floor.position.set(0, 0, -32);
+          scene.add(floor);
+
+          const ceil = new THREE.Mesh(new THREE.PlaneGeometry(12, 64), new THREE.MeshStandardMaterial({ color: 0x070a0f }));
+          ceil.rotation.x = Math.PI / 2;
+          ceil.position.set(0, 4.6, -32);
+          scene.add(ceil);
+
+          const wallL = new THREE.Mesh(new THREE.PlaneGeometry(64, 4.6), wallMat);
+          wallL.rotation.y = Math.PI / 2;
+          wallL.position.set(-6.0, 2.3, -32);
+          scene.add(wallL);
+
+          const wallR = new THREE.Mesh(new THREE.PlaneGeometry(64, 4.6), wallMat);
+          wallR.rotation.y = -Math.PI / 2;
+          wallR.position.set(6.0, 2.3, -32);
+          scene.add(wallR);
+
+          const wallBack = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.6), wallMat);
+          wallBack.position.set(0, 2.3, 0);
+          scene.add(wallBack);
+
+          const doors = {};
+          const screens = {};
+          const interactables = [];
+          const flLights = [];
+
+          for (let c = 1; c <= 4; c++) {
+            const zCenter = -(c - 1) * 16 - 8;
+            const zDoor = -c * 16;
+
+            // Flickering Overhead Fluorescent Tube Fixture
+            const tubeMat = new THREE.MeshBasicMaterial({ color: 0xd8f3f8 });
+            const tube = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 0.26), tubeMat);
+            tube.position.set(0, 4.52, zCenter);
+            scene.add(tube);
+
+            const pLight = new THREE.PointLight(0x9ec5d1, 0.95, 16);
+            pLight.position.set(0, 4.2, zCenter);
+            scene.add(pLight);
+            flLights.push({ light: pLight, mat: tubeMat, x: 0, y: 4.3, z: zCenter, timer: Math.random() * 3 });
+
+            // Observation Window Frame on Left Wall
+            const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.6, 3.6), metalMat);
+            winFrame.position.set(-5.92, 2.1, zCenter);
+            scene.add(winFrame);
+
+            const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 1.35), glassMat);
+            winGlass.rotation.y = Math.PI / 2;
+            winGlass.position.set(-5.82, 2.1, zCenter);
+            scene.add(winGlass);
+
+            // Heavy Electronic Blast Door & Bulkhead at zDoor
+            const bulkL = new THREE.Mesh(new THREE.BoxGeometry(4.45, 4.6, 0.65), wallMat);
+            bulkL.position.set(-3.775, 2.3, zDoor);
+            scene.add(bulkL);
+
+            const bulkR = new THREE.Mesh(new THREE.BoxGeometry(4.45, 4.6, 0.65), wallMat);
+            bulkR.position.set(3.775, 2.3, zDoor);
+            scene.add(bulkR);
+
+            const bulkTop = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.4, 0.65), metalMat);
+            bulkTop.position.set(0, 3.9, zDoor);
+            scene.add(bulkTop);
+
+            // Status LED Bar (Red = Locked, Green/Cyan = Unlocked)
+            const ledMat = new THREE.MeshBasicMaterial({ color: 0xe63946 });
+            const ledBar = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.14, 0.72), ledMat);
+            ledBar.position.set(0, 3.25, zDoor);
+            scene.add(ledBar);
+
+            const leafL = new THREE.Mesh(new THREE.BoxGeometry(1.56, 3.2, 0.36), metalMat);
+            leafL.position.set(-0.78, 1.6, zDoor);
+            leafL.userData = { kind: "door", chamber: c };
+            scene.add(leafL);
+
+            const leafR = new THREE.Mesh(new THREE.BoxGeometry(1.56, 3.2, 0.36), metalMat);
+            leafR.position.set(0.78, 1.6, zDoor);
+            leafR.userData = { kind: "door", chamber: c };
+            scene.add(leafR);
+
+            interactables.push(leafL, leafR);
+            doors[c] = { leafL, leafR, ledMat, openProgress: 0 };
+
+            // Door Security Keypad Terminal (Right side)
+            const tz = zCenter - 2.8;
+            const termGrp = new THREE.Group();
+            termGrp.position.set(2.6, 0, tz);
+            termGrp.rotation.y = -0.35;
+            scene.add(termGrp);
+
+            const ped = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.15, 0.7), metalMat);
+            ped.position.y = 0.575;
+            termGrp.add(ped);
+
+            const scrTex = new THREE.CanvasTexture(createKeypadScreenCanvas(c, false));
+            const scrMesh = new THREE.Mesh(
+              new THREE.PlaneGeometry(1.68, 1.06),
+              new THREE.MeshBasicMaterial({ map: scrTex })
+            );
+            scrMesh.position.set(0, 1.72, 0.05);
+            scrMesh.rotation.x = -0.16;
+            scrMesh.userData = { kind: "terminal", chamber: c };
+            termGrp.add(scrMesh);
+
+            const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.18, 0.08), metalMat);
+            bezel.position.set(0, 1.72, 0);
+            bezel.rotation.x = -0.16;
+            termGrp.add(bezel);
+
+            interactables.push(scrMesh);
+            screens[c] = scrMesh;
+
+            // Research Clue Desk & Glowing Clipboard Prop (Left side)
+            const pz = zCenter - 0.2;
+            const desk = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 1.1), metalMat);
+            desk.position.set(-3.6, 0.45, pz);
+            scene.add(desk);
+
+            const clipboard = new THREE.Mesh(
+              new THREE.BoxGeometry(0.45, 0.05, 0.58),
+              new THREE.MeshStandardMaterial({ color: 0xe7e1cf, emissive: 0x2b281c })
+            );
+            clipboard.position.set(-3.3, 0.94, pz + 0.1);
+            clipboard.rotation.y = 0.24;
+            clipboard.userData = { kind: "clue", chamber: c };
+            scene.add(clipboard);
+            interactables.push(clipboard);
+          }
+
+          // Chamber 05: Surface Extraction Elevator Shaft (z = -64 to -74)
+          const elevPlatform = new THREE.Mesh(
+            new THREE.BoxGeometry(5.1, 0.35, 9.5),
+            new THREE.MeshStandardMaterial({ color: 0x1d2d44, metalness: 0.82, roughness: 0.28 })
+          );
+          elevPlatform.position.set(0, -0.17, -69);
+          scene.add(elevPlatform);
+
+          const elevLight = new THREE.PointLight(0x72efdd, 1.8, 20);
+          elevLight.position.set(0, 4.0, -69);
+          scene.add(elevLight);
+
+          // THE UNKNOWN — Tall Shadowy Humanoid Silhouette + Elongated Limbs + Smoky Aura + Slit Eyes
+          const entityGrp = new THREE.Group();
+          const shadowBodyMat = new THREE.MeshBasicMaterial({ color: 0x010204, transparent: true, opacity: 0.94 });
+
+          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 2.25, 10), shadowBodyMat);
+          torso.position.y = 1.3;
+          entityGrp.add(torso);
+
+          const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 1.85, 8), shadowBodyMat);
+          armL.position.set(-0.34, 1.25, 0.05);
+          armL.rotation.z = 0.12;
+          entityGrp.add(armL);
+
+          const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 1.85, 8), shadowBodyMat);
+          armR.position.set(0.34, 1.25, 0.05);
+          armR.rotation.z = -0.12;
+          entityGrp.add(armR);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), shadowBodyMat);
+          head.scale.set(0.82, 1.32, 0.88);
+          head.position.y = 2.65;
+          entityGrp.add(head);
+
+          // Dim Glowing Slit Eyes
+          const slitMat = new THREE.MeshBasicMaterial({ color: 0xd8f3dc });
+          const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.022, 0.04), slitMat);
+          eyeL.position.set(-0.08, 2.68, 0.2);
+          entityGrp.add(eyeL);
+
+          const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.022, 0.04), slitMat);
+          eyeR.position.set(0.08, 2.68, 0.2);
+          entityGrp.add(eyeR);
+
+          // Smoky Particle Aura around THE UNKNOWN
+          const smokeGeo = new THREE.BufferGeometry();
+          const smokePts = new Float32Array(90 * 3);
+          for (let i = 0; i < 90; i++) {
+            smokePts[i * 3] = (Math.random() - 0.5) * 1.1;
+            smokePts[i * 3 + 1] = Math.random() * 2.9;
+            smokePts[i * 3 + 2] = (Math.random() - 0.5) * 1.1;
+          }
+          smokeGeo.setAttribute("position", new THREE.BufferAttribute(smokePts, 3));
+          const smokePtsMesh = new THREE.Points(
+            smokeGeo,
+            new THREE.PointsMaterial({ color: 0x0b131e, size: 0.28, transparent: true, opacity: 0.72 })
+          );
+          entityGrp.add(smokePtsMesh);
+
+          entityGrp.position.set(entity.x, 0, entity.z);
+          scene.add(entityGrp);
+
+          sceneObj = {
+            renderer,
+            scene,
+            rig,
+            camera,
+            flashlight,
+            doors,
+            screens,
+            interactables,
+            flLights,
+            entityGrp,
+            smokePtsMesh,
+            elevPlatform
+          };
+          return true;
+        } catch (e) {
+          console.warn("WebGL unavailable, using 2D raycast fallback:", e);
+          return false;
+        }
+      }
+
+      // Automatic 2D Raycast/Perspective Canvas Fallback Renderer
+      function draw2DFallback() {
+        const w = (fbCanvas.width = window.innerWidth);
+        const h = (fbCanvas.height = window.innerHeight);
+        const g = fbCtx;
+
+        g.fillStyle = "#020407";
+        g.fillRect(0, 0, w, h);
+
+        const horizon = h * 0.5 + Math.sin(player.pitch) * h * 0.42;
+        const vx = w * 0.5 - Math.sin(player.yaw) * w * 0.35;
+
+        g.fillStyle = "#0a0f17";
+        g.fillRect(0, horizon, w, h - horizon);
+
+        g.strokeStyle = "rgba(114, 239, 221, 0.16)";
+        g.lineWidth = 1.5;
+        for (let i = -4; i <= 4; i++) {
+          g.beginPath();
+          g.moveTo(vx, horizon);
+          g.lineTo(w * 0.5 + i * (w * 0.22), h);
+          g.stroke();
+        }
+
+        const c = state.currentChamber;
+        const zDoor = -c * 16;
+        const dist = Math.max(1.5, player.z - zDoor);
+        const sc = Math.min(1.4, 9.0 / dist);
+        const dw = w * 0.4 * sc;
+        const dh = h * 0.5 * sc;
+        const dx = vx - dw * 0.5;
+        const dy = horizon - dh * 0.52;
+
+        g.fillStyle = "#101620";
+        g.fillRect(dx - dw * 0.4, dy - dh * 0.15, dw * 1.8, dh * 1.2);
+        g.strokeStyle = state.solved[c] ? "#72efdd" : "#e63946";
+        g.lineWidth = 2.5;
+        g.strokeRect(dx, dy, dw, dh);
+
+        // Shadow entity silhouette if in corridor view
+        const edz = player.z - entity.z;
+        if (edz > 1 && edz < 22 && entity.visible) {
+          const esc = 8.0 / edz;
+          const ex = vx + (entity.x - player.x) * 45 * esc;
+          const eh = h * 0.5 * esc;
+          const ew = eh * 0.24;
+          g.fillStyle = "rgba(1, 2, 4, 0.95)";
+          g.fillRect(ex - ew * 0.5, horizon - eh * 0.66, ew, eh);
+          g.fillStyle = "#d8f3dc";
+          g.fillRect(ex - ew * 0.22, horizon - eh * 0.54, ew * 0.14, 3);
+          g.fillRect(ex + ew * 0.08, horizon - eh * 0.54, ew * 0.14, 3);
+        }
+
+        // Security Keypad screen
+        const tx = dx + dw * 0.72;
+        const ty = dy + dh * 0.25;
+        const tw = dw * 0.52;
+        const th = dh * 0.4;
+        g.fillStyle = "#050a12";
+        g.fillRect(tx, ty, tw, th);
+        g.strokeStyle = "#4ea8de";
+        g.strokeRect(tx, ty, tw, th);
+        g.fillStyle = "#72efdd";
+        g.font = `bold ${Math.max(10, Math.floor(13 * sc))}px monospace`;
+        g.textAlign = "center";
+        g.fillText(state.solved[c] ? "UNLOCKED" : state.puzzles[c].eq, tx + tw * 0.5, ty + th * 0.52);
+
+        if (state.flashlightOn) {
+          const grad = g.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, w * 0.36);
+          grad.addColorStop(0, "rgba(216, 243, 248, 0.14)");
+          grad.addColorStop(1, "rgba(0, 0, 0, 0.58)");
+          g.fillStyle = grad;
+          g.fillRect(0, 0, w, h);
+        }
+      }
+
+      // =========================================================================
+      // 5. "THE UNKNOWN" SHADOW ENTITY AI & NON-GRAPHIC JUMPSCARES
+      // =========================================================================
+      let whisperTimer = null;
+      function showWhisper(msg) {
+        const el = document.getElementById("whisper-feed");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(whisperTimer);
+        whisperTimer = setTimeout(() => el.classList.add("hidden"), 3800);
+      }
+
+      function triggerNonGraphicScare(text, timePenaltySec = 0) {
+        if (state.scareCooldown > 0) return;
+        state.scareCooldown = 12.0;
+        audio.playJumpscareStinger();
+
+        const st = document.getElementById("static-overlay");
+        st.style.opacity = "0.95";
+        setTimeout(() => (st.style.opacity = "0"), 340);
+
+        if (timePenaltySec > 0) {
+          state.scareCount++;
+          state.timeLeft = Math.max(0, state.timeLeft - timePenaltySec);
+        }
+
+        // Briefly appear across corridor before vanishing into black mist
+        entity.x = Math.max(-4.2, Math.min(4.2, player.x + (Math.random() - 0.5) * 2.2));
+        entity.z = player.z - 6.0;
+        entity.visible = true;
+        if (sceneObj) sceneObj.entityGrp.position.set(entity.x, 0, entity.z);
+
+        showWhisper(text);
+        setTimeout(() => {
+          if (entity.mode !== "CHASING") {
+            entity.z -= 14;
+          }
+        }, 620);
+      }
+
+      function initiateChase(reason) {
+        if (entity.mode === "CHASING") return;
+        entity.mode = "CHASING";
+        entity.modeTimer = 9.0;
+        entity.visible = true;
+        audio.setMusicMode("CHASE");
+        audio.playJumpscareStinger();
+        showWhisper(reason || "⚠ THE UNKNOWN IS CHASING YOU! SPRINT [SHIFT] OR SHINE FLASHLIGHT!");
+      }
+
+      function updateEntity(dt) {
+        if (!state.started || state.ended || state.escaping) return;
+        if (state.scareCooldown > 0) state.scareCooldown -= dt;
+        if (entity.stunTimer > 0) entity.stunTimer -= dt;
+
+        const dx = player.x - entity.x;
+        const dz = player.z - entity.z;
+        const dist = Math.hypot(dx, dz);
+
+        audio.updateEntityPos(entity.x, 1.5, entity.z);
+
+        // Update Threat / Static Interference HUD bar
+        const threatPct = Math.max(8, Math.min(100, Math.round((1 - dist / 26) * 100)));
+        const tFill = document.getElementById("threat-fill");
+        const tTxt = document.getElementById("hud-threat-txt");
+        tFill.style.width = threatPct + "%";
+        if (entity.mode === "CHASING" || threatPct > 70) {
+          tFill.style.background = "var(--crimson)";
+          tTxt.style.color = "var(--crimson)";
+          tTxt.textContent = "CRITICAL";
+        } else if (threatPct > 40) {
+          tFill.style.background = "var(--amber)";
+          tTxt.style.color = "var(--amber)";
+          tTxt.textContent = "ELEVATED";
+        } else {
+          tFill.style.background = "var(--teal-glow)";
+          tTxt.style.color = "var(--teal-glow)";
+          tTxt.textContent = "LOW";
+        }
+
+        // Flashlight flicker interference when entity is nearby
+        state.flashFlicker = dist < 9.5 ? (Math.random() > 0.25 ? 1.0 : 0.18) : 1.0;
+
+        // Raspy distant breathing in 3D space
+        entity.breathTimer += dt;
+        if (dist < 22 && entity.breathTimer > 4.0) {
+          entity.breathTimer = 0;
+          audio.playEntityBreathing();
+        }
+
+        // Check if player is shining flashlight directly onto THE UNKNOWN
+        const lookX = -Math.sin(player.yaw);
+        const lookZ = -Math.cos(player.yaw);
+        const toEntX = -dx / Math.max(0.001, dist);
+        const toEntZ = -dz / Math.max(0.001, dist);
+        const dotLook = lookX * toEntX + lookZ * toEntZ;
+
+        if (state.flashlightOn && dist < 11 && dotLook > 0.88 && entity.mode === "CHASING") {
+          entity.stunTimer = 1.2;
+          if (Math.random() < 0.08) {
+            entity.mode = "STALKING";
+            entity.z = player.z - 16;
+            if (!state.modalOpen) audio.setMusicMode("EXPLORATION");
+            showWhisper("The beam seared its silhouette—it dissolved back into the shadows.");
+          }
+        }
+
+        if (entity.mode === "STALKING" || entity.mode === "APPROACHING") {
+          entity.modeTimer -= dt;
+          const spd = dist < 14 ? 2.4 : 1.8;
+          if (dist > 6.5) {
+            entity.x += (dx / dist) * spd * dt;
+            entity.z += (dz / dist) * spd * dt;
+            entity.stepDist += spd * dt;
+            if (entity.stepDist >= 1.65) {
+              entity.stepDist = 0;
+              audio.playEntityFootstep(false);
+            }
+          }
+
+          if (dist < 4.8 && !state.modalOpen) {
+            initiateChase("⚠ SOMETHING EMERGED FROM THE DARKNESS!");
+          } else if (entity.modeTimer <= 0) {
+            entity.modeTimer = 10 + Math.random() * 8;
+            if (Math.random() < 0.45 && !state.modalOpen) {
+              triggerNonGraphicScare("A tall shadow flashed across the doorway before vanishing in black mist!");
+            }
+          }
+        } else if (entity.mode === "CHASING") {
+          entity.modeTimer -= dt;
+          const chaseSpeed = entity.stunTimer > 0 ? 1.8 : 5.5;
+          const nx = entity.x + (dx / dist) * chaseSpeed * dt;
+          const nz = entity.z + (dz / dist) * chaseSpeed * dt;
+
+          // Locked blast doors block the creature if player sealed/passed one
+          let doorBlocked = false;
+          for (let c = 1; c <= 4; c++) {
+            const zDoor = -c * 16;
+            if (!state.solved[c] && Math.abs(nz - zDoor) < 0.72) doorBlocked = true;
+          }
+
+          if (!doorBlocked) {
+            entity.x = nx;
+            entity.z = nz;
+          }
+
+          entity.stepDist += chaseSpeed * dt;
+          if (entity.stepDist >= 1.2) {
+            entity.stepDist = 0;
+            audio.playEntityFootstep(true);
+          }
+
+          // Catch player -> non-graphic static blackout scare draining 30 seconds
+          if (dist < 1.35) {
+            triggerNonGraphicScare("STATIC BLACKOUT! THE UNKNOWN drained 30 seconds from containment!", 30.0);
+            entity.mode = "STALKING";
+            entity.modeTimer = 12.0;
+            entity.z = player.z - 16;
+            if (!state.modalOpen) audio.setMusicMode("EXPLORATION");
+          } else if (entity.modeTimer <= 0 || doorBlocked) {
+            entity.mode = "STALKING";
+            entity.modeTimer = 11.0;
+            if (!state.modalOpen) audio.setMusicMode("EXPLORATION");
+            showWhisper("Heavy footsteps recede into the ventilation ducts...");
+          }
+        }
+
+        if (sceneObj) {
+          sceneObj.entityGrp.position.set(entity.x, 0, entity.z);
+          sceneObj.entityGrp.lookAt(player.x, 0, player.z);
+          sceneObj.smokePtsMesh.rotation.y += dt * 1.4;
+        }
+      }
+
+      // =========================================================================
+      // 6. CLUE CLIPBOARD & DOOR SECURITY KEYPAD LOGIC
+      // =========================================================================
+      function openClue(chamber) {
+        audio.unlock();
+        audio.playButtonClick();
+        state.modalOpen = true;
+        const p = state.puzzles[chamber];
+        document.getElementById("clue-header").textContent = p.clueTitle;
+        document.getElementById("clue-text").textContent = p.clueText;
+        document.getElementById("modal-clue").classList.remove("hidden");
+      }
+
+      function closeClue() {
+        audio.playButtonClick();
+        state.modalOpen = false;
+        document.getElementById("modal-clue").classList.add("hidden");
+      }
+
+      function openPuzzleTerminal(chamber) {
+        const c = chamber || state.currentChamber;
+        const p = state.puzzles[c];
+        if (!p) return;
+
+        audio.unlock();
+        audio.playButtonClick();
+        audio.setMusicMode("PUZZLE");
+        state.modalOpen = true;
+        state.activeChamberModal = c;
+
+        if (document.pointerLockElement) document.exitPointerLock();
+
+        document.getElementById("puz-sector").textContent = `CHAMBER 0${c} // ${CHAMBER_META[c - 1].name.toUpperCase()}`;
+        document.getElementById("puz-title").textContent = p.title;
+        document.getElementById("puz-desc").textContent = p.desc;
+        document.getElementById("puz-eq").textContent = p.eq;
+        document.getElementById("puz-hint-box").textContent = `${p.clueText}\n\nSOLUTION GUIDE:\n${p.hint}`;
+        document.getElementById("puz-hint-box").classList.add("hidden");
+
+        const inp = document.getElementById("puz-input");
+        const fb = document.getElementById("puz-feedback");
+        fb.classList.add("hidden");
+
+        if (state.solved[c]) {
+          inp.value = p.accepted[0];
+          inp.disabled = true;
+          fb.textContent = "OVERRIDE VERIFIED — Blast Door Unsealed.";
+          fb.style.background = "rgba(114,239,221,0.16)";
+          fb.style.border = "1px solid #72efdd";
+          fb.style.color = "#72efdd";
+          fb.classList.remove("hidden");
+        } else {
+          inp.value = "";
+          inp.disabled = false;
+          setTimeout(() => inp.focus(), 50);
+        }
+
+        document.getElementById("modal-puzzle").classList.remove("hidden");
+      }
+
+      function closePuzzleTerminal() {
+        audio.playButtonClick();
+        state.modalOpen = false;
+        document.getElementById("modal-puzzle").classList.add("hidden");
+        if (!state.ended && !state.escaping) {
+          audio.setMusicMode(entity.mode === "CHASING" ? "CHASE" : "EXPLORATION");
+        }
+      }
+
+      function parseMathValue(raw) {
+        const clean = raw.trim().replace(/\s+/g, "");
+        if (!clean) return NaN;
+        if (clean.includes("/")) {
+          const parts = clean.split("/");
+          if (parts.length === 2) {
+            const num = parseFloat(parts[0]);
+            const den = parseFloat(parts[1]);
+            if (!isNaN(num) && !isNaN(den) && den !== 0) return num / den;
+          }
+          return NaN;
+        }
+        return parseFloat(clean);
+      }
+
+      function verifySecurityCode() {
+        const c = state.activeChamberModal;
+        if (state.solved[c]) return;
+
+        const p = state.puzzles[c];
+        const inp = document.getElementById("puz-input");
+        const fb = document.getElementById("puz-feedback");
+        const card = document.getElementById("puzzle-card");
+
+        const normalized = inp.value.trim().toLowerCase().replace(/\s+/g, "").replace(/^[a-z]=/, "");
+        if (!normalized) return;
+
+        const val = parseMathValue(normalized);
+        let ok = p.accepted.includes(normalized);
+        if (!ok && !isNaN(val) && Math.abs(val - p.numeric) <= 0.015) {
+          ok = true;
+        }
+
+        if (ok) {
+          state.solved[c] = true;
+          audio.playDoorUnlockSequence();
+
+          fb.textContent = "CODE ACCEPTED — Pneumatic Blast Door Unsealed!";
+          fb.style.background = "rgba(114,239,221,0.2)";
+          fb.style.border = "1px solid #72efdd";
+          fb.style.color = "#72efdd";
+          fb.classList.remove("hidden");
+          inp.disabled = true;
+
+          if (sceneObj) {
+            const scr = sceneObj.screens[c];
+            if (scr) {
+              scr.material.map = new THREE.CanvasTexture(createKeypadScreenCanvas(c, true));
+              scr.material.needsUpdate = true;
+            }
+            const d = sceneObj.doors[c];
+            if (d) d.ledMat.color.setHex(0x72efdd);
+          }
+
+          refreshObjectiveHUD();
+
+          setTimeout(() => {
+            closePuzzleTerminal();
+            if (c < 4) {
+              showWhisper(`Blast Door 0${c} unsealed! Advance into Chamber 0${c + 1}.`);
+            } else {
+              showWhisper("FINAL VAULT UNLOCKED! Step onto the Surface Extraction Elevator!");
+            }
+          }, 950);
+        } else {
+          state.wrongCount++;
+          audio.playErrorBuzz();
+
+          fb.textContent = "ACCESS DENIED — Invalid code! Acoustic alarm alerted THE UNKNOWN!";
+          fb.style.background = "rgba(230,57,70,0.22)";
+          fb.style.border = "1px solid #e63946";
+          fb.style.color = "#ffb3ba";
+          fb.classList.remove("hidden");
+
+          card.classList.remove("shake");
+          void card.offsetWidth;
+          card.classList.add("shake");
+
+          if (state.wrongCount >= 2) {
+            initiateChase("⚠ SECURITY ALARM TRIGGERED A CHASE!");
+          } else {
+            entity.z = player.z - 8.5;
+            audio.playEntityBreathing();
+          }
+          inp.focus();
+          inp.select();
+        }
+      }
+
+      function refreshObjectiveHUD() {
+        const count = Object.values(state.solved).filter(Boolean).length;
+        document.getElementById("hud-seals").textContent = `BLAST SEALS OVERRIDDEN: ${count} / 4`;
+        const next = [1, 2, 3, 4].find((k) => !state.solved[k]);
+        document.getElementById("hud-objective").textContent = next
+          ? CHAMBER_META[next - 1].objective
+          : "Chamber 05: Step onto the Surface Extraction Elevator!";
+      }
+
+      // =========================================================================
+      // 7. ESCAPE & LOCKDOWN ENDINGS
+      // =========================================================================
+      function finishGame(escaped) {
+        if (state.ended) return;
+        state.ended = true;
+        state.escaping = false;
+        if (document.pointerLockElement) document.exitPointerLock();
+
+        audio.setMusicMode("ENDING");
+        if (!escaped) audio.playJumpscareStinger();
+
+        const rem = Math.max(0, state.timeLeft);
+        const mins = String(Math.floor(rem / 60)).padStart(2, "0");
+        const secs = String(Math.floor(rem % 60)).padStart(2, "0");
+        const count = Object.values(state.solved).filter(Boolean).length;
+
+        document.getElementById("end-tag").textContent = escaped
+          ? "★ SURFACE EXTRACTION COMPLETE ★"
+          : "⚠ CONTAINMENT LOCKDOWN SEALED ⚠";
+        document.getElementById("end-tag").style.color = escaped ? "#72efdd" : "#e63946";
+
+        document.getElementById("end-heading").textContent = escaped
+          ? "YOU ESCAPED SUBLEVEL-09"
+          : "TRAPPED IN QUARANTINE";
+
+        document.getElementById("end-summary").textContent = escaped
+          ? "The heavy blast shutters sealed behind the elevator platform just as THE UNKNOWN lunged against the reinforced glass. Daylight floods the surface shaft."
+          : "The 10:00.00 containment timer hit zero and all surface shafts welded shut. Recalibrate your equations and attempt another run.";
+
+        document.getElementById("end-time").textContent = `${mins}:${secs}`;
+        document.getElementById("end-seals").textContent = `${count} / 4`;
+        document.getElementById("end-scares").textContent = String(state.scareCount);
+
+        document.getElementById("hud").classList.add("hidden");
+        document.getElementById("modal-ending").classList.remove("hidden");
+      }
+
+      function restartRun() {
+        audio.playButtonClick();
+        generateRunPuzzles();
+
+        state.ended = false;
+        state.escaping = false;
+        state.escapeTimer = 0;
+        state.timeLeft = 600.0;
+        state.lastWholeSec = 600;
+        state.currentChamber = 1;
+        state.solved = { 1: false, 2: false, 3: false, 4: false };
+        state.stamina = 100;
+        state.flashlightOn = true;
+        state.scareCount = 0;
+        state.wrongCount = 0;
+        state.modalOpen = false;
+
+        player.x = 0;
+        player.y = 1.7;
+        player.z = -2.5;
+        player.yaw = 0;
+        player.pitch = 0;
+
+        entity.x = -3.2;
+        entity.z = -24.0;
+        entity.mode = "STALKING";
+        entity.modeTimer = 9.0;
+
+        if (sceneObj) {
+          sceneObj.elevPlatform.position.y = -0.17;
+          for (let c = 1; c <= 4; c++) {
+            const d = sceneObj.doors[c];
+            if (d) {
+              d.openProgress = 0;
+              d.leafL.position.x = -0.78;
+              d.leafR.position.x = 0.78;
+              d.ledMat.color.setHex(0xe63946);
+            }
+            const scr = sceneObj.screens[c];
+            if (scr) {
+              scr.material.map = new THREE.CanvasTexture(createKeypadScreenCanvas(c, false));
+              scr.material.needsUpdate = true;
+            }
+          }
+        }
+
+        audio.setMusicMode("EXPLORATION");
+        refreshObjectiveHUD();
+        document.getElementById("modal-ending").classList.add("hidden");
+        document.getElementById("hud").classList.remove("hidden");
+        showWhisper("New facility seed generated. Inspect the clipboard on the left desk.");
+      }
+
+      // =========================================================================
+      // 8. INPUT HANDLING (Keyboard, PointerLock/Drag, Touch Pad, WebXR)
+      // =========================================================================
+      const keys = {};
+      let touchAct = null;
+      let isDragging = false;
+      let downPt = { x: 0, y: 0 };
+      let prevPt = { x: 0, y: 0 };
+      let hoveredTarget = null;
+
+      window.addEventListener("keydown", (e) => {
+        keys[e.code] = true;
+        if (!state.started || state.ended) return;
+
+        if (e.code === "Escape") {
+          if (!document.getElementById("modal-puzzle").classList.contains("hidden")) closePuzzleTerminal();
+          if (!document.getElementById("modal-clue").classList.contains("hidden")) closeClue();
+          return;
+        }
+
+        if (state.modalOpen) return;
+
+        if (e.code === "KeyF") {
+          state.flashlightOn = !state.flashlightOn;
+          audio.playFlashlightSwitch();
+          document.getElementById("hud-flash-state").textContent = state.flashlightOn ? "🔦 ON" : "🔦 OFF";
+        } else if (e.code === "KeyM") {
+          const m = audio.toggleMute();
+          document.getElementById("btn-mute").textContent = m ? "🔇 MUTED" : "🔊 AUDIO";
+        } else if (e.code === "KeyR" || e.code === "Space") {
+          if (hoveredTarget) handleInteraction(hoveredTarget);
+          else openPuzzleTerminal(state.currentChamber);
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        keys[e.code] = false;
+      });
+
+      const vp = document.getElementById("viewport");
+      vp.addEventListener("pointerdown", (e) => {
+        if (!state.started || state.modalOpen || state.ended) return;
+        audio.unlock();
+        isDragging = true;
+        downPt = { x: e.clientX, y: e.clientY };
+        prevPt = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!state.started || state.modalOpen || state.ended) return;
+        if (document.pointerLockElement === glCanvas) {
+          player.yaw -= e.movementX * 0.0022;
+          player.pitch = Math.max(-0.95, Math.min(0.95, player.pitch - e.movementY * 0.0022));
+        } else if (isDragging) {
+          const dx = e.clientX - prevPt.x;
+          const dy = e.clientY - prevPt.y;
+          prevPt = { x: e.clientX, y: e.clientY };
+          player.yaw -= dx * 0.0038;
+          player.pitch = Math.max(-0.95, Math.min(0.95, player.pitch - dy * 0.0034));
+        }
+      });
+
+      window.addEventListener("pointerup", (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        const distMoved = Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y);
+        if (distMoved < 6 && state.started && !state.modalOpen && !state.ended) {
+          if (hoveredTarget) {
+            handleInteraction(hoveredTarget);
+          } else if (glCanvas.requestPointerLock && !sceneObj?.renderer?.xr?.isPresenting) {
+            try { glCanvas.requestPointerLock(); } catch (err) {}
+          }
+        }
+      });
+
+      function handleInteraction(target) {
+        if (target.kind === "terminal") openPuzzleTerminal(target.chamber);
+        else if (target.kind === "clue") openClue(target.chamber);
+        else if (target.kind === "door") {
+          if (state.solved[target.chamber]) showWhisper("Blast door is unsealed. Advance forward.");
+          else {
+            audio.playErrorBuzz();
+            showWhisper(`Blast Door 0${target.chamber} is locked. Enter the code on the security keypad.`);
+          }
+        }
+      }
+
+      function handleVRSelect(controller) {
+        if (!sceneObj || state.modalOpen) return;
+        const tempMat = new THREE.Matrix4().identity().extractRotation(controller.matrixWorld);
+        const vrRay = new THREE.Raycaster();
+        vrRay.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+        vrRay.ray.direction.set(0, 0, -1).applyMatrix4(tempMat);
+        vrRay.far = 6.5;
+        const hits = vrRay.intersectObjects(sceneObj.interactables, false);
+        if (hits.length > 0 && hits[0].object.userData?.kind) {
+          handleInteraction(hits[0].object.userData);
+        }
+      }
+
+      function pollWebXRInput(dt) {
+        const session = sceneObj?.renderer?.xr?.getSession();
+        if (!session || state.modalOpen) return;
+        for (const src of session.inputSources) {
+          if (!src.gamepad) continue;
+          const axes = src.gamepad.axes;
+          if (axes.length >= 4) {
+            const strafe = Math.abs(axes[2]) > 0.18 ? axes[2] : 0;
+            const fwd = Math.abs(axes[3]) > 0.18 ? -axes[3] : 0;
+            if (fwd !== 0 || strafe !== 0) {
+              const sinY = Math.sin(player.yaw);
+              const cosY = Math.cos(player.yaw);
+              const dx = (-sinY * fwd + cosY * strafe) * player.walkSpeed * dt;
+              const dz = (-cosY * fwd - sinY * strafe) * player.walkSpeed * dt;
+              if (!checkCollision(player.x + dx, player.z)) player.x += dx;
+              if (!checkCollision(player.x, player.z + dz)) player.z += dz;
+            }
+          }
+        }
+      }
+
+      // Touch D-Pad
+      document.querySelectorAll(".touch-pad button").forEach((btn) => {
+        const act = btn.getAttribute("data-act");
+        btn.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          audio.unlock();
+          touchAct = act;
+        });
+        const release = () => { if (touchAct === act) touchAct = null; };
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointerleave", release);
+        btn.addEventListener("pointercancel", release);
+      });
+
+      // UI Button Bindings
+      document.getElementById("btn-enter").addEventListener("click", () => {
+        audio.unlock();
+        audio.playButtonClick();
+        state.started = true;
+        document.getElementById("modal-title").classList.add("hidden");
+        document.getElementById("hud").classList.remove("hidden");
+        refreshObjectiveHUD();
+        showWhisper("Inspect the Research Clipboard on the left desk, then unlock Door 01.");
+      });
+
+      document.getElementById("btn-help").addEventListener("click", () => {
+        audio.playButtonClick();
+        if (document.pointerLockElement) document.exitPointerLock();
+        document.getElementById("btn-enter").textContent = "RESUME MISSION →";
+        document.getElementById("modal-title").classList.remove("hidden");
+      });
+
+      document.getElementById("btn-mute").addEventListener("click", () => {
+        audio.unlock();
+        const m = audio.toggleMute();
+        document.getElementById("btn-mute").textContent = m ? "🔇 MUTED" : "🔊 AUDIO";
+      });
+
+      document.getElementById("vol-slider").addEventListener("input", (e) => {
+        audio.unlock();
+        audio.setMasterVolume(Number(e.target.value) / 100);
+      });
+
+      document.getElementById("btn-flash").addEventListener("click", () => {
+        state.flashlightOn = !state.flashlightOn;
+        audio.playFlashlightSwitch();
+        document.getElementById("hud-flash-state").textContent = state.flashlightOn ? "🔦 ON" : "🔦 OFF";
+      });
+
+      document.getElementById("btn-open-nearest").addEventListener("click", () => {
+        openPuzzleTerminal(state.currentChamber);
+      });
+
+      document.getElementById("btn-close-clue").addEventListener("click", closeClue);
+      document.getElementById("btn-close-puz").addEventListener("click", closePuzzleTerminal);
+      document.getElementById("btn-submit-code").addEventListener("click", verifySecurityCode);
+      document.getElementById("puz-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          verifySecurityCode();
+        }
+      });
+
+      document.getElementById("btn-hint").addEventListener("click", () => {
+        audio.playButtonClick();
+        document.getElementById("puz-hint-box").classList.toggle("hidden");
+      });
+
+      document.querySelectorAll(".keypad-grid button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = document.getElementById("puz-input");
+          if (inp.disabled) return;
+          audio.playButtonClick();
+          const k = btn.getAttribute("data-k");
+          if (k === "DEL") inp.value = inp.value.slice(0, -1);
+          else if (k === "CLR") inp.value = "";
+          else inp.value += k;
+          inp.focus();
+        });
+      });
+
+      document.getElementById("btn-replay").addEventListener("click", restartRun);
+
+      // =========================================================================
+      // 9. MAIN REAL-TIME SIMULATION & RENDER LOOP
+      // =========================================================================
+      const raycaster = typeof THREE !== "undefined" ? new THREE.Raycaster() : null;
+      const centerNDC = typeof THREE !== "undefined" ? new THREE.Vector2(0, 0) : null;
+
+      function stepSimulation(dt) {
+        if (!state.started || state.ended) return;
+
+        // 10:00.00 Digital Containment Countdown
+        state.timeLeft = Math.max(0, state.timeLeft - dt);
+        const mins = String(Math.floor(state.timeLeft / 60)).padStart(2, "0");
+        const secs = (state.timeLeft % 60).toFixed(2).padStart(5, "0");
+        const timerEl = document.getElementById("timer-display");
+        timerEl.textContent = `${mins}:${secs}`;
+
+        if (state.timeLeft <= 120) timerEl.classList.add("urgent");
+        else timerEl.classList.remove("urgent");
+
+        const whole = Math.ceil(state.timeLeft);
+        if (whole !== state.lastWholeSec) {
+          state.lastWholeSec = whole;
+          if (whole <= 120 || state.modalOpen || whole % 5 === 0) {
+            audio.playClockTick(whole <= 60 || state.modalOpen);
+          }
+        }
+
+        if (state.timeLeft <= 0) {
+          finishGame(false);
+          return;
+        }
+
+        // Final Surface Extraction Elevator Ascent Sequence
+        if (state.escaping) {
+          state.escapeTimer += dt * 0.42;
+          player.y += dt * 4.8;
+          player.x = (Math.random() - 0.5) * 0.06;
+          if (sceneObj) sceneObj.elevPlatform.position.y = player.y - 1.87;
+          if (state.escapeTimer >= 1.0) {
+            finishGame(true);
+          }
+          return;
+        }
+
+        // Player Movement & Stamina
+        if (!state.modalOpen) {
+          if (keys["KeyQ"] || touchAct === "turnL") player.yaw += player.turnSpeed * dt;
+          if (keys["KeyE"] || touchAct === "turnR") player.yaw -= player.turnSpeed * dt;
+
+          let fwd = 0;
+          let strafe = 0;
+          if (keys["KeyW"] || keys["ArrowUp"] || touchAct === "fwd") fwd += 1;
+          if (keys["KeyS"] || keys["ArrowDown"] || touchAct === "back") fwd -= 1;
+          if (keys["KeyA"] || keys["ArrowLeft"] || touchAct === "left") strafe -= 1;
+          if (keys["KeyD"] || keys["ArrowRight"] || touchAct === "right") strafe += 1;
+
+          const wantsSprint = (keys["ShiftLeft"] || keys["ShiftRight"]) && (fwd !== 0 || strafe !== 0);
+          if (wantsSprint && state.stamina > 2) {
+            state.stamina = Math.max(0, state.stamina - 28 * dt);
+          } else {
+            state.stamina = Math.min(100, state.stamina + 16 * dt);
+          }
+
+          const stamEl = document.getElementById("stamina-fill");
+          stamEl.style.width = `${Math.round(state.stamina)}%`;
+          stamEl.style.background = state.stamina < 25 ? "var(--amber)" : "var(--cyan-bright)";
+
+          if (fwd !== 0 || strafe !== 0) {
+            const len = Math.hypot(fwd, strafe);
+            fwd /= len;
+            strafe /= len;
+            const spd = wantsSprint && state.stamina > 2 ? player.sprintSpeed : player.walkSpeed;
+            const sinY = Math.sin(player.yaw);
+            const cosY = Math.cos(player.yaw);
+            const dx = (-sinY * fwd + cosY * strafe) * spd * dt;
+            const dz = (-cosY * fwd - sinY * strafe) * spd * dt;
+
+            if (!checkCollision(player.x + dx, player.z)) player.x += dx;
+            if (!checkCollision(player.x, player.z + dz)) player.z += dz;
+          }
+
+          pollWebXRInput(dt);
+        }
+
+        // Detect Current Chamber
+        let ch = 1;
+        if (player.z < -48) ch = 4;
+        else if (player.z < -32) ch = 3;
+        else if (player.z < -16) ch = 2;
+        state.currentChamber = ch;
+
+        // Check Surface Extraction Elevator Boarding (z < -66.5 after solving all 4 seals)
+        if (player.z < -66.5 && state.solved[4] && !state.escaping) {
+          state.escaping = true;
+          state.escapeTimer = 0;
+          audio.setMusicMode("ENDING");
+          audio.playDoorUnlockSequence();
+          showWhisper("SURFACE EXTRACTION ELEVATOR ENGAGED — ASCENDING!");
+        }
+
+        // Update 3D Spatial Audio Listener
+        audio.updateListener(player.x, player.y, player.z, player.yaw, player.pitch);
+
+        // Update Shadow Entity AI
+        updateEntity(dt);
+
+        // Update WebGL Scene, Flickering Lights, Doors & Raycasting
+        if (sceneObj) {
+          sceneObj.rig.position.set(player.x, player.y - 1.7, player.z);
+          sceneObj.camera.position.set(0, 1.7, 0);
+          if (!sceneObj.renderer.xr.isPresenting) {
+            sceneObj.camera.rotation.y = player.yaw;
+            sceneObj.camera.rotation.x = player.pitch;
+          }
+
+          sceneObj.flashlight.intensity = state.flashlightOn ? 2.5 * state.flashFlicker : 0;
+
+          // Flickering overhead fluorescent fixtures with spatial buzz
+          sceneObj.flLights.forEach((fl) => {
+            fl.timer -= dt;
+            if (fl.timer <= 0) {
+              fl.timer = 0.08 + Math.random() * 2.5;
+              const dim = Math.random() < 0.24;
+              fl.light.intensity = dim ? 0.1 : 0.95;
+              fl.mat.color.setHex(dim ? 0x1e293b : 0xd8f3f8);
+              if (dim && Math.hypot(player.x - fl.x, player.z - fl.z) < 11) {
+                audio.playSpatialEnvSound(fl.x, fl.y, fl.z, false);
+              }
+            }
+          });
+
+          // Smoothly slide open unlocked blast doors
+          for (let c = 1; c <= 4; c++) {
+            const d = sceneObj.doors[c];
+            if (d && state.solved[c] && d.openProgress < 1) {
+              d.openProgress = Math.min(1, d.openProgress + dt * 0.95);
+              const offset = d.openProgress * 1.48;
+              d.leafL.position.x = -0.78 - offset;
+              d.leafR.position.x = 0.78 + offset;
+            }
+          }
+
+          // Center-screen raycasting for interactive terminals, clipboards & doors
+          if (!state.modalOpen && raycaster) {
+            raycaster.setFromCamera(centerNDC, sceneObj.camera);
+            raycaster.far = 5.6;
+            const hits = raycaster.intersectObjects(sceneObj.interactables, false);
+            const cross = document.getElementById("crosshair");
+            const banner = document.getElementById("prompt-banner");
+
+            if (hits.length > 0 && hits[0].object.userData?.kind) {
+              hoveredTarget = hits[0].object.userData;
+              cross.classList.add("hovering");
+              banner.classList.remove("hidden");
+              if (hoveredTarget.kind === "terminal") {
+                banner.textContent = `[R / SPACE / CLICK] OPEN SECURITY KEYPAD 0${hoveredTarget.chamber}`;
+              } else if (hoveredTarget.kind === "clue") {
+                banner.textContent = `[R / SPACE / CLICK] INSPECT RESEARCH CLIPBOARD`;
+              } else if (hoveredTarget.kind === "door") {
+                banner.textContent = `[R / SPACE / CLICK] INSPECT BLAST DOOR 0${hoveredTarget.chamber}`;
+              }
+            } else {
+              hoveredTarget = null;
+              cross.classList.remove("hovering");
+              banner.classList.add("hidden");
+            }
+          }
+        }
+      }
+
+      let lastFrame = performance.now();
+      function frameLoop(now) {
+        const dt = Math.min(0.05, (now - lastFrame) / 1000);
+        lastFrame = now;
+
+        stepSimulation(dt);
+
+        if (sceneObj) {
+          sceneObj.renderer.render(sceneObj.scene, sceneObj.camera);
+        } else {
+          draw2DFallback();
+        }
+      }
+
+      window.addEventListener("resize", () => {
+        if (sceneObj) {
+          sceneObj.camera.aspect = window.innerWidth / window.innerHeight;
+          sceneObj.camera.updateProjectionMatrix();
+          sceneObj.renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+      });
+
+      // Boot sequence
+      generateRunPuzzles();
+      state.webglActive = setupWebGL();
+      const badge = document.getElementById("readiness-badge");
+      if (state.webglActive) {
+        glCanvas.classList.remove("hidden");
+        fbCanvas.classList.add("hidden");
+        badge.textContent = "● 3D WebGL + WebXR + HRTF Spatial Audio Ready";
+        sceneObj.renderer.setAnimationLoop(frameLoop);
+      } else {
+        glCanvas.classList.add("hidden");
+        fbCanvas.classList.remove("hidden");
+        badge.textContent = "● 2D Raycast Fallback + Spatial Audio Ready";
+        const run2D = (t) => {
+          frameLoop(t);
+          requestAnimationFrame(run2D);
+        };
+        requestAnimationFrame(run2D);
+      }
+    })();
+  </script>
+</body>
+</html>
